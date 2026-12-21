@@ -1,0 +1,19 @@
+{
+    "name": "Ester Chen",
+    "short_name": "Ester Chen",
+    "icons": [
+       {
+          "src": "android-chrome-192x192.png?v=0d0c5299",
+          "sizes": "192x192",
+          "type": "image/png"
+       },
+       {
+        "src": "android-chrome-512x512.png?v=0d0c5299",
+        "sizes": "512x512",
+        "type": "image/png"
+        }
+    ],
+    "theme_color": "#FFFFFF",
+    "background_color": "#FFFFFF",
+    "display": "standalone"
+ }
