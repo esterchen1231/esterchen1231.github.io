@@ -1,0 +1,96 @@
+name: Verify Site Provenance
+
+on:
+  # Each release replaces main with a parentless snapshot. Check it without a changed-file filter.
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "_config.yml"
+      - "_data/beyond_work.yml"
+      - "_data/education.yml"
+      - "_data/navigation.yml"
+      - "_data/publications.yml"
+      - "_data/site_provenance.json"
+      - "_data/worked_with.yml"
+      - "_includes/**"
+      - "_layouts/**"
+      - "_pages/about.md"
+      - "_pages/product-design.html"
+      - "_pages/book-a-meeting.html"
+      - "_sass/**"
+      - "assets/css/**"
+      - "assets/js/**"
+      - "assets/site-provenance.json"
+      - "images/*"
+      - "scripts/site_provenance.js"
+      - "scripts/test_site_watermark.js"
+      - "scripts/package*.json"
+      - "_pages/site-provenance.html"
+      - ".github/workflows/site_provenance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify source fingerprints
+        run: node scripts/site_provenance.js --check
+      - name: Check provenance script syntax
+        run: |
+          node --check assets/js/site-provenance.js
+          node --check scripts/test_site_watermark.js
+
+  history:
+    name: Verify one public commit
+    if: github.ref == 'refs/heads/main' && github.repository == 'esterchen1231/esterchen1231.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Count distinct commits across public branches and tags
+        shell: bash
+        run: |
+          # Fetch full ancestry without site assets. A depth-one checkout hides parents.
+          cd "$(mktemp -d)"
+          git init --quiet --bare
+          git fetch --quiet --no-tags --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
+            'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+          if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
+            echo "::error::Cannot verify public history from a shallow fetch."
+            exit 1
+          fi
+          main=$(git rev-parse --verify refs/heads/main)
+          count=$(git rev-list --count --branches --tags)
+          if [[ "$count" != 1 ]]; then
+            echo "::error::Expected one commit across public branches and tags, found $count."
+            exit 1
+          fi
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            echo "::error::Public main is at $main, expected $GITHUB_SHA."
+            exit 1
+          fi
+          echo "Verified exactly one public commit ($main)."
+
+  watermark:
+    name: Test live watermark
+    if: github.ref == 'refs/heads/main' && github.repository == 'esterchen1231/esterchen1231.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Only the newest snapshot can be served when releases overlap.
+    concurrency:
+      group: live-site-watermark
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned browser driver
+        run: npm ci --prefix scripts --include=dev --ignore-scripts --no-audit --no-fund
+      - name: Wait for this release and check official pages and simulated copies
+        run: npm test --prefix scripts

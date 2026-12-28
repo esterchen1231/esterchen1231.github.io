@@ -1,0 +1,10 @@
+{
+  "name": "site-provenance-tests",
+  "private": true,
+  "scripts": {
+    "test": "node test_site_watermark.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.61.1"
+  }
+}
